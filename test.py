@@ -1,5 +1,6 @@
 from currelabot import config as cfg
-from currelabot.models import Offer, Alert, SrcConfig
+from currelabot.models import Alert, Offer, SrcConfig
+
 
 def main() -> None:
     off = Offer(
