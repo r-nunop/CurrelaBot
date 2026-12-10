@@ -26,7 +26,7 @@ class Alert:                    # Job Alert Configuration
 class SrcConfig:                # Configuration from sources
     name: str
     type: str                   # ex. restAPI or Static Scrapper
-    usr: str
+    url: str
     enabled: bool = True
     params: dict[str, str] = field(default_factory=dict)
     headers: dict[str, str] = field(default_factory=dict)
