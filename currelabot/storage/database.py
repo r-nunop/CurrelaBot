@@ -109,3 +109,49 @@ class Database:
             cursor = conn.execute(query)
             rows = cursor.fetchall()
             return [Alert(**row) for row in rows]
+            
+    def deactivate_alert(self, id: int) -> bool:
+        query = """
+        UPDATE alerts
+        SET active = 0
+        WHERE id = ? AND active = 1
+        """ 
+        with closing(self._get_connection()) as conn, conn: 
+            cursor = conn.execute(query, (id,))
+            return cursor.rowcount > 0
+
+
+    def delete_alert(self, id: int) -> bool:
+        query = """
+        DELETE FROM alerts 
+        WHERE id = ? AND active = 0
+        """
+        with closing(self._get_connection()) as conn, conn:
+            cursor = conn.execute(query, (id,))
+            return cursor.rowcount > 0
+
+    def delete_and_deactivate_alerts(self, id: int) -> bool: 
+        return self.deactivate_alert(id) and self.delete_alert(id)
+    
+    def get_deactivated_alerts(self) -> list[Alert]
+         query = """
+        SELECT id, keywords, location, type, send_email, active
+        FROM alerts
+        WHERE active = 0
+        ORDER BY id ASC
+        """
+        with closing(self._get_connection()) as conn:
+            cursor = conn.execute(query)
+            rows = cursor.fetchall()
+            return [Alert(**row) for row in rows]
+    
+    def clear_deactivated_alerts(self) -> int:
+        query = """
+        DELETE FROM alerts 
+        WHERE active = 0
+        """ 
+        with closing(self._get_connection()) as conn, conn:
+            cursor = conn.execute(query)
+            return cursor.rowcount
+
+       

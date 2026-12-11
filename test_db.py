@@ -40,6 +40,27 @@ def main() -> None:
         print(off)
 
     assert len(db.get_recent_offers()) >= 1
+    
+    # 1. No se puede borrar una alerta mientras esté activa
+    assert db.delete_alert(alert.id) is False
+
+    # 2. Al desactivarla, aparece en desactivadas y ya sí se puede borrar
+    assert db.deactivate_alert(alert.id) is True
+    assert any(a.id == alert.id for a in db.get_deactivated_alerts())
+    assert db.delete_alert(alert.id) is True
+
+    # 3. Método conjunto: desactiva primero y borra después
+    id_combo = db.add_alert(Alert(id=None, keywords="python", location="Remoto"))
+    assert db.deactivate_and_delete_alert(id_combo) is True
+
+    # 4. Vaciar todas las alertas desactivadas
+    id_inactiva = db.add_alert(Alert(id=None, keywords="ia", location="Madrid"))
+    assert db.deactivate_alert(id_inactiva) is True
+    borradas = db.clear_deactivated_alerts()
+    assert borradas >= 1
+    assert db.get_deactivated_alerts() == []
+
+    print("Gestión de desactivación y borrado de alertas OK. Borradas en lote:", borradas)
 
 if __name__ == "__main__":
     main()
