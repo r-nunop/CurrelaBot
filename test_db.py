@@ -5,6 +5,9 @@ from currelabot.storage.database import Database
 
 
 def main() -> None:
+    db_path = Path("test_db.sqlite")
+    db_path.unlink(missing_ok=True)  # Remove the test database if it exists
+
     db = Database(Path("test_db.sqlite"))
     db.init_db()
 
@@ -30,7 +33,7 @@ def main() -> None:
     db.save_offer(offer)
     db.save_offer(offer)
 
-    db.add_alert(alert)
+    a_id = db.add_alert(alert)
 
     assert len(db.get_active_alerts()) >= 1
 
@@ -40,18 +43,18 @@ def main() -> None:
         print(off)
 
     assert len(db.get_recent_offers()) >= 1
-    
+
     # 1. No se puede borrar una alerta mientras esté activa
-    assert db.delete_alert(alert.id) is False
+    assert db.delete_alert(a_id) is False
 
     # 2. Al desactivarla, aparece en desactivadas y ya sí se puede borrar
-    assert db.deactivate_alert(alert.id) is True
+    assert db.deactivate_alert(a_id) is True
     assert any(a.id == alert.id for a in db.get_deactivated_alerts())
-    assert db.delete_alert(alert.id) is True
+    assert db.delete_alert(a_id) is True
 
     # 3. Método conjunto: desactiva primero y borra después
     id_combo = db.add_alert(Alert(id=None, keywords="python", location="Remoto"))
-    assert db.deactivate_and_delete_alert(id_combo) is True
+    assert db.delete_and_deactivate_alerts(id_combo) is True
 
     # 4. Vaciar todas las alertas desactivadas
     id_inactiva = db.add_alert(Alert(id=None, keywords="ia", location="Madrid"))
