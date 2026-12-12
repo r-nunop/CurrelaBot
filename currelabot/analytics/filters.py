@@ -32,5 +32,5 @@ def matches_alert(o: Offer, a: Alert) -> bool:
 
     return not (a.type and _normalize_text(a.type) != _normalize_text(o.type))
 
-def filer_offs_for_alerts(offs: list[Offer], a: Alert) -> list[Offer]:
+def filter_offs_for_alerts(offs: list[Offer], a: Alert) -> list[Offer]:
     return [o for o in offs if matches_alert(o, a)]

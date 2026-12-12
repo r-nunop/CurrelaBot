@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from currelabot.analytics.filters import filer_offs_for_alerts
+from currelabot.analytics.filters import filter_offs_for_alerts
 from currelabot.models import Alert, Offer
 from currelabot.sources.loader import build_srcs, load_src_configs
 
@@ -48,7 +48,7 @@ def main() -> None:
         ),
     ]
 
-    matched = filer_offs_for_alerts(o, a)
+    matched = filter_offs_for_alerts(o, a)
 
     assert len(matched) == 1
     assert matched[0].ext_id == "1"
