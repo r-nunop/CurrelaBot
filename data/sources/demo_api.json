@@ -1,0 +1,18 @@
+{
+  "name": "DemoAPI",
+  "type": "rest_api",
+  "url": "https://api.example.com/jobs",
+  "params": {
+    "what": "robotica"
+  },
+  "mapping": {
+    "items_path": "data.jobs",
+    "external_id": "id",
+    "title": "title",
+    "company": "company.name",
+    "location": "location.city",
+    "job_type": "contract_type",
+    "url": "redirect_url"
+  },
+  "enabled": true
+}
