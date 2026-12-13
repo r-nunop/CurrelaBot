@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
@@ -27,7 +28,11 @@ class SrcConfig:                # Configuration from sources
     name: str
     type: str                   # ex. restAPI or Static Scrapper
     url: str
-    enabled: bool = True
     params: dict[str, str] = field(default_factory=dict)
-    headers: dict[str, str] = field(default_factory=dict)
     mapping: dict[str, str] = field(default_factory=dict)
+    enabled: bool = True
+    method: str = "GET"
+    json_body: dict[str, Any] = field(default_factory=dict)
+    headers: dict[str, str] = field(default_factory=dict)
+    auth_env: list[str] = field(default_factory=list)
+    url_key_env: str | None = None

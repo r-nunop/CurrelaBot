@@ -41,7 +41,7 @@ def main() -> None:
         }
     }
 
-    with patch("currelabot.sources.rest_api.requests.get", return_value=fake_resp) as mock_get:
+    with patch("currelabot.sources.rest_api.requests.request", return_value=fake_resp) as mock_get:
         src = RestApiSrc(config)
         offers = src.fetch_offers()
 

@@ -39,7 +39,7 @@ def main() -> None:
         }
     }
 
-    with patch("currelabot.sources.rest_api.requests.get", return_value=fake_resp):
+    with patch("currelabot.sources.rest_api.requests.request", return_value=fake_resp):
         first_r = run_pipeline(db, Path("data/sources"))
         assert first_r.fetched_c >= 1
         assert len(first_r.new_offs) == 1
