@@ -3,6 +3,7 @@ import json
 import os
 from typing import Any
 
+from currelabot.analytics.stats import format_stats, get_stats
 from currelabot.bot.scheduler import calculate_interval_seconds, run_periodic
 from currelabot.config import (
     DB_PATH,
@@ -280,6 +281,15 @@ def cmd_add_source(args: argparse.Namespace) -> None:
 
     print(f"Source '{source_data['name']}' saved on {saved_path}.")
 
+def cmd_stats(args: argparse.Namespace) -> None:
+    _get_db()
+    try:
+        stats = get_stats(DB_PATH, top_n=args.top)
+    except ValueError as exc:
+        print(f"Error: {exc}")
+        return
+
+    print(format_stats(stats, top_n=args.top))
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -326,6 +336,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_list_sources = subparsers.add_parser("list-sources", help="Lists JSON loaded sources.")
     p_list_sources.set_defaults(func=cmd_list_sources)
+
+    p_stats = subparsers.add_parser("stats", help="Shows SQLite statistics for offers and alerts.")
+    p_stats.add_argument( "--top", type=int, default=5, help="Number of top companies to display (default: 5).", )
+    p_stats.set_defaults(func=cmd_stats)
 
     p_add_source = subparsers.add_parser("add-source", help="Adds a REST API source in JSON.")
     p_add_source.add_argument("-i", "--interactive", action="store_true", help="Launch interactive wizard.")
