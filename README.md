@@ -45,3 +45,44 @@ CurrelaBot/
     ├── test_scheduler.py
     ├── test_stats.py
     └── test_writer.py
+
+## Requisitos e Instalación
+```text
+# 1. Crear y activar el entorno virtual
+python -m venv .venv
+source .venv/bin/activate        # En bash/zsh
+# source .venv/bin/activate.fish # En fish
+
+# 2. Instalar dependencias
+python -m pip install -r requirements.txt
+
+# 3. Configurar variables de entorno
+cp .env.example .env
+# Edita .env con tus credenciales SMTP y claves de API
+```
+
+## Uso rápido por CLI
+```
+# Ejecutar el rastreo una vez (sin enviar correos)
+python main.py run --no-email
+
+# Ejecutar el rastreo y enviar correos si hay coincidencias
+python main.py run
+
+# Añadir una fuente nueva con el asistente interactivo
+python main.py add-source
+python main.py list-sources
+
+# Gestionar alertas
+python main.py add-alert --keywords "python,embedded" --location "Madrid" --email
+python main.py list-alerts
+python main.py delete-alert 1
+
+# Consultar estadísticas de SQLite
+python main.py stats
+python main.py stats --top 10
+
+# Modo automático en bucle (ej. 3 veces al día o cada 30 minutos)
+python main.py auto --times-per-day 3
+python main.py auto --interval-minutes 30 --no-email
+```
