@@ -35,4 +35,4 @@ class SrcConfig:                # Configuration from sources
     json_body: dict[str, Any] = field(default_factory=dict)
     headers: dict[str, str] = field(default_factory=dict)
     auth_env: list[str] = field(default_factory=list)
-    url_key_env: str | None = None
+    api_key: str | None = None

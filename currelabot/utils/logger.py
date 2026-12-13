@@ -17,7 +17,7 @@ def setup_logging( log_f: Path = DATA_DIR / "currelabot.log", cmd_level: int = l
 
     cmd_handler = logging.StreamHandler()
     cmd_handler.setLevel(cmd_level)
-    cmd_formatter = logging.Formatter("%(levelname)s: %(messages)s")
+    cmd_formatter = logging.Formatter("%(levelname)s: %(message)s")
     cmd_handler.setFormatter(cmd_formatter)
 
     file_handler = RotatingFileHandler(

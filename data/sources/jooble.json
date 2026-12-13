@@ -3,11 +3,10 @@
   "type": "rest_api",
   "method": "POST",
   "url" : "https://es.jooble.org/api/{api_key}",
-  "api-key" : "JOOBLE-API-KEY",
-  "json-body": {
+  "api_key" : "JOOBLE_API_KEY",
+  "json_body": {
     "keywords" : "embedded",
-    "location" : "Madrid",
-    "page" : 1
+    "location" : "Madrid"
   },
   "mapping": {
     "items_path": "jobs",

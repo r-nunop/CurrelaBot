@@ -23,7 +23,12 @@ def load_src_configs(src_dir: Path) -> list[SrcConfig]:
                 url=data["url"],
                 params=data.get("params", {}),
                 mapping=data.get("mapping", {}),
-                enabled=data.get("enabled", True)
+                enabled=data.get("enabled", True),
+                method=data.get("method", "GET"),
+                json_body=data.get("json_body", {}),
+                headers=data.get("headers", {}),
+                auth_env=data.get("auth_env", []),
+                api_key=data.get("api_key")
             )
         )
     return cfgs

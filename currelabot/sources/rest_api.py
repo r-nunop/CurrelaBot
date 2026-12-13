@@ -14,13 +14,13 @@ class RestApiSrc(BaseSrc):
         self.timeout = timeout
 
     def _build_url(self) -> str:
-        if not self.cfg.url_key_env:
+        if not self.cfg.api_key:
             return self.cfg.url
 
-        api_key = os.getenv(self.cfg.url_key_env)
+        api_key = os.getenv(self.cfg.api_key)
 
         if not api_key:
-            raise ValueError(f"Missing Environment Variable '{self.cfg.url_key_env}' for source '{self.cfg.name}'.")
+            raise ValueError(f"Missing Environment Variable '{self.cfg.api_key}' for source '{self.cfg.name}'.")
 
         return self.cfg.url.format(api_key=api_key)
 
