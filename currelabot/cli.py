@@ -1,9 +1,9 @@
 import argparse
 import json
 import os
-import re
-from pathlib import Path
+from typing import Any
 
+from currelabot.bot.scheduler import calculate_interval_seconds, run_periodic
 from currelabot.config import (
     DB_PATH,
     SMTP_HOST,
@@ -16,6 +16,7 @@ from currelabot.models import Alert
 from currelabot.notifications.email_sender import EmailNotifier
 from currelabot.pipeline import run_pipeline
 from currelabot.sources.loader import load_src_configs
+from currelabot.sources.writer import build_source_dict, save_source_config
 from currelabot.storage.database import Database
 from currelabot.utils.logger import setup_logging
 
@@ -26,9 +27,103 @@ def _get_db() -> Database:
     return db
 
 
-def _slugify(name: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
-    return slug or "custom_source"
+def _prompt_text(label: str, default: str = "", required: bool = False) -> str:
+    suffix = f" [{default}]" if default else ""
+    while True:
+        value = input(f"{label}{suffix}: ").strip()
+        if value:
+            return value
+        if default:
+            return default
+        if not required:
+            return ""
+        print("  This field is required.")
+
+
+def _prompt_bool(label: str, default: bool = True) -> bool:
+    hint = "Y/n" if default else "y/N"
+    while True:
+        raw = input(f"{label} [{hint}]: ").strip().lower()
+        if not raw:
+            return default
+        if raw in {"y", "yes", "s", "si", "sí"}:
+            return True
+        if raw in {"n", "no"}:
+            return False
+        print("  Please answer 'y' or 'n'.")
+
+
+def _parse_scalar(raw: str) -> Any:
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+
+
+def _prompt_kv_dict(title: str) -> dict[str, Any]:
+    print(f"\n{title} (press Enter with empty key to finish):")
+    result: dict[str, Any] = {}
+    while True:
+        key = input("  Key: ").strip()
+        if not key:
+            break
+        raw_val = input(f"  Value for '{key}': ").strip()
+        result[key] = _parse_scalar(raw_val)
+    return result
+
+
+def _collect_source_interactively() -> dict[str, Any]:
+    print("=== Interactive REST API Source Wizard ===\n")
+    name = _prompt_text("Source name (e.g. Remotive)", required=True)
+    url = _prompt_text("Endpoint URL (use {api_key} if key goes in URL)", required=True)
+    method = _prompt_text("HTTP method (GET or POST)", default="GET").upper()
+
+    api_key = (
+        _prompt_text(".env variable name for API key (e.g. JOOBLE_API_KEY)", required=True)
+        if "{api_key}" in url
+        else None
+    )
+
+    auth_env: list[str] | None = None
+    if _prompt_bool("Uses HTTP Basic Auth (user/pass in .env)?", default=False):
+        auth_env = [
+            _prompt_text(".env variable for username", required=True),
+            _prompt_text(".env variable for password", required=True),
+        ]
+
+    params = _prompt_kv_dict("Query parameters (params)") if method == "GET" else None
+    json_body = _prompt_kv_dict("JSON request body (json_body)") if method == "POST" else None
+
+    print("\n--- JSON field mapping (press Enter to accept default) ---")
+    mapping: dict[str, str] = {
+        "items_path": _prompt_text("Path to offers list (e.g. jobs)", default=""),
+        "external_id": _prompt_text("External ID field", default="id"),
+        "title": _prompt_text("Title field", default="title"),
+        "company": _prompt_text("Company field", default="company"),
+        "location": _prompt_text("Location field", default="location"),
+        "job_type": _prompt_text("Contract type field", default="job_type"),
+        "url": _prompt_text("Offer URL field", default="url"),
+    }
+    salary = _prompt_text("Salary field (optional)", default="")
+    if salary:
+        mapping["salary"] = salary
+    published_at = _prompt_text("Published date field (optional)", default="")
+    if published_at:
+        mapping["published_at"] = published_at
+
+    enabled = _prompt_bool("\nEnable this source immediately?", default=True)
+
+    return build_source_dict(
+        name=name,
+        url=url,
+        mapping=mapping,
+        method=method,
+        params=params,
+        json_body=json_body,
+        api_key=api_key,
+        auth_env=auth_env,
+        enabled=enabled,
+    )
 
 
 def cmd_run(args: argparse.Namespace) -> None:
@@ -44,7 +139,7 @@ def cmd_run(args: argparse.Namespace) -> None:
             print(f"  - {err}")
 
     if not result.matches:
-        print("\nNo new coindicendes for new alert matches.")
+        print("\nNo new coincidences for active alerts.")
         return
 
     print("\nFound coincidences:")
@@ -67,6 +162,23 @@ def cmd_run(args: argparse.Namespace) -> None:
     )
     sent = notifier.notify_matches(result.matches)
     print(f"\nSent emails: {sent}")
+
+
+def cmd_auto(args: argparse.Namespace) -> None:
+    try:
+        interval_seconds = calculate_interval_seconds(
+            times_per_day=args.times_per_day,
+            interval_minutes=args.interval_minutes,
+        )
+    except ValueError as exc:
+        print(f"Configuration error: {exc}")
+        return
+
+    print(
+        f"Auto mode started (every {interval_seconds / 60:.1f} minutes). "
+        "Press Ctrl+C to stop."
+    )
+    run_periodic(task=lambda: cmd_run(args), interval_seconds=interval_seconds)
 
 
 def cmd_list_alerts(_args: argparse.Namespace) -> None:
@@ -120,47 +232,53 @@ def cmd_list_sources(_args: argparse.Namespace) -> None:
 
 
 def cmd_add_source(args: argparse.Namespace) -> None:
-    SOURCES_DIR.mkdir(parents=True, exist_ok=True)
-    file_path: Path = SOURCES_DIR / f"{_slugify(args.name)}.json"
+    try:
+        if args.interactive or not args.name or not args.url:
+            source_data = _collect_source_interactively()
+        else:
+            params = json.loads(args.params) if args.params else None
+            mapping = {
+                "items_path": args.items_path,
+                "external_id": args.external_id,
+                "title": args.title,
+                "company": args.company,
+                "location": args.location,
+                "job_type": args.job_type,
+                "url": args.offer_url,
+            }
+            if args.salary:
+                mapping["salary"] = args.salary
+            if args.published_at:
+                mapping["published_at"] = args.published_at
 
-    if file_path.exists() and not args.overwrite:
-        print(f"Already exists '{file_path.name}'. Use --overwrite if you want to replacen it.")
+            source_data = build_source_dict(
+                name=args.name,
+                url=args.url,
+                mapping=mapping,
+                method=args.method,
+                params=params,
+            )
+    except (ValueError, json.JSONDecodeError) as exc:
+        print(f"Invalid source data: {exc}")
+        return
+
+    print("\nGenerated JSON preview:")
+    print(json.dumps(source_data, indent=2, ensure_ascii=False))
+
+    if not _prompt_bool("\nSave this source?", default=True):
+        print("Operation cancelled.")
         return
 
     try:
-        params = json.loads(args.params) if args.params else {}
-    except json.JSONDecodeError as exc:
-        print(f"Error on --params (must be valid JSON): {exc}")
-        return
+        saved_path = save_source_config(source_data, SOURCES_DIR, overwrite=args.overwrite)
+    except FileExistsError:
+        if _prompt_bool("A source with that name already exists. Overwrite?", default=False):
+            saved_path = save_source_config(source_data, SOURCES_DIR, overwrite=True)
+        else:
+            print("Operation cancelled.")
+            return
 
-    mapping = {
-        "items_path": args.items_path,
-        "external_id": args.external_id,
-        "title": args.title,
-        "company": args.company,
-        "location": args.location,
-        "job_type": args.job_type,
-        "url": args.offer_url,
-    }
-    if args.salary:
-        mapping["salary"] = args.salary
-    if args.published_at:
-        mapping["published_at"] = args.published_at
-
-    source_data = {
-        "name": args.name,
-        "type": "rest_api",
-        "method": args.method.upper(),
-        "url": args.url,
-        "params": params,
-        "mapping": mapping,
-        "enabled": True,
-    }
-
-    with file_path.open("w", encoding="utf-8") as f:
-        json.dump(source_data, f, indent=2, ensure_ascii=False)
-
-    print(f"Source '{args.name}' saved on {file_path}.")
+    print(f"Source '{source_data['name']}' saved on {saved_path}.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -172,14 +290,31 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_run = subparsers.add_parser("run", help="Executes pipeline and notifies coincidences.")
     p_run.add_argument("--no-email", action="store_true", help="Doesn't send emails.")
-    p_run.add_argument("--limit", type=int, default=5, help="Maximun job offers showed per alert.")
+    p_run.add_argument("--limit", type=int, default=5, help="Maximum job offers shown per alert.")
     p_run.set_defaults(func=cmd_run)
+
+    p_auto = subparsers.add_parser("auto", help="Runs pipeline periodically in a loop.")
+    p_auto.add_argument(
+        "--times-per-day",
+        type=int,
+        default=3,
+        help="How many times per day to run (default: 3).",
+    )
+    p_auto.add_argument(
+        "--interval-minutes",
+        type=float,
+        default=None,
+        help="Exact interval in minutes (overrides --times-per-day).",
+    )
+    p_auto.add_argument("--no-email", action="store_true", help="Doesn't send emails.")
+    p_auto.add_argument("--limit", type=int, default=5, help="Maximum job offers shown per alert.")
+    p_auto.set_defaults(func=cmd_auto)
 
     p_list_alerts = subparsers.add_parser("list-alerts", help="List active alerts.")
     p_list_alerts.set_defaults(func=cmd_list_alerts)
 
     p_add_alert = subparsers.add_parser("add-alert", help="Creates new alert.")
-    p_add_alert.add_argument("--keywords", required=True, help="Key words separated with commas.")
+    p_add_alert.add_argument("--keywords", required=True, help="Keywords separated with commas.")
     p_add_alert.add_argument("--location", default="", help="Location filter (optional).")
     p_add_alert.add_argument("--type", default="", help="Contract type filter (optional).")
     p_add_alert.add_argument("--email", action="store_true", help="Activates email alert.")
@@ -192,12 +327,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_list_sources = subparsers.add_parser("list-sources", help="Lists JSON loaded sources.")
     p_list_sources.set_defaults(func=cmd_list_sources)
 
-    p_add_source = subparsers.add_parser("add-source", help="Adds a REST API source on JSON.")
-    p_add_source.add_argument("--name", required=True, help="Visible name of source.")
-    p_add_source.add_argument("--url", required=True, help="URL of endpoint REST.")
+    p_add_source = subparsers.add_parser("add-source", help="Adds a REST API source in JSON.")
+    p_add_source.add_argument("-i", "--interactive", action="store_true", help="Launch interactive wizard.")
+    p_add_source.add_argument("--name", default="", help="Visible name of source.")
+    p_add_source.add_argument("--url", default="", help="URL of REST endpoint.")
     p_add_source.add_argument("--method", default="GET", help="HTTP method (default: GET).")
-    p_add_source.add_argument("--params", default="", help="Query parametres on JSON format.")
-    p_add_source.add_argument("--items-path", default="", help="Route to offer list on JSON.")
+    p_add_source.add_argument("--params", default="", help="Query parameters in JSON format.")
+    p_add_source.add_argument("--items-path", default="", help="Path to offer list in JSON.")
     p_add_source.add_argument("--external-id", default="id", help="External ID field.")
     p_add_source.add_argument("--title", default="title", help="Title field.")
     p_add_source.add_argument("--company", default="company", help="Company field.")
