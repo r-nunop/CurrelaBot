@@ -14,5 +14,5 @@
     "job_type": "contract_type",
     "url": "redirect_url"
   },
-  "enabled": true
+  "enabled": false
 }

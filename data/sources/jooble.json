@@ -1,0 +1,24 @@
+{
+  "name" : "Jooble",
+  "type": "rest_api",
+  "method": "POST",
+  "url" : "https://es.jooble.org/api/{api_key}",
+  "api-key" : "JOOBLE-API-KEY",
+  "json-body": {
+    "keywords" : "embedded",
+    "location" : "Madrid",
+    "page" : 1
+  },
+  "mapping": {
+    "items_path": "jobs",
+      "external_id": "id",
+      "title": "title",
+      "company": "company",
+      "location": "location",
+      "job_type": "type",
+      "url": "link",
+      "salary": "salary",
+      "published_at": "updated"
+  },
+  "enabled" : true
+}

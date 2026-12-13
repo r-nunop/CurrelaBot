@@ -1,0 +1,27 @@
+{
+  "name" : "InfoJobs",
+  "type": "rest_api",
+  "method": "GET",
+  "url" : "https://api.infojobs.net/api/9/offer",
+  "auth-env": [
+    "INFOJOBS-CLIENT-ID",
+    "INFOJOBS-CLIENT-SECRET"
+  ],
+  "params" : {
+    "q": "python",
+    "maxResults": 20
+  },
+  "mapping": {
+    "items_path": "jobs",
+      "external_id": "id",
+      "title": "title",
+      "company": "company",
+      "location": "location",
+      "job_type": "type",
+      "url": "link",
+      "salary": "salary",
+      "published_at": "updated"
+  },
+  "enabled" : false
+
+}
