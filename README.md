@@ -45,6 +45,7 @@ CurrelaBot/
     ├── test_scheduler.py
     ├── test_stats.py
     └── test_writer.py
+```
 
 ## Requisitos e Instalación
 ```text
