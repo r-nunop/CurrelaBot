@@ -87,3 +87,5 @@ python main.py stats --top 10
 python main.py auto --times-per-day 3
 python main.py auto --interval-minutes 30 --no-email
 ```
+## Licencias
+[MIT](https://choosealicense.com/licenses/mit/)
